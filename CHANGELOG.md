@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0](https://github.com/listicktv/listick/compare/v0.21.1...v0.22.0) (2026-12-03)
+
+
+### Features
+
+* MCP server for AI assistants ([2c5ea6b](https://github.com/listicktv/listick/commit/2c5ea6ba35539634c2218e5e08eaf04675fb9ab2))
+
 ## [0.21.1](https://github.com/listicktv/listick/compare/v0.21.0...v0.21.1) (2026-11-25)
 
 
