@@ -6,11 +6,11 @@ import { q } from '@/server/db';
 import { addTitles, addUser, api, resetDb, signIn, title } from './helpers';
 
 const MATRIX = 'tmdb:movie:603', SHOW = 'tmdb:tv:1399';
-let key = '';
+let key = '', uid = '';
 
 before(async () => {
   await resetDb();
-  await addUser('alice');
+  uid = await addUser('alice');
   await addTitles(title(MATRIX, { title: 'The Matrix' }), title(SHOW, { title: 'Game of Thrones', episodes: 73 }));
   key = await keyFor('alice', 'mcp');
 });
@@ -69,6 +69,8 @@ describe('MCP server', () => {
     assert.ok((await call('title', { key: 'imdb:tt0133093' })).error, 'a bad key');
 
     assert.equal((await call('list_item', { list: 'nope-nope', key: MATRIX })).error, 'no such list');
+    await q.run("insert into lists (id, user_id, name, kind, media, position, created_at) values ('smart-1', ?, 'New', 'smart', 'movies', 1, 0)", uid);
+    assert.equal((await call('list_item', { list: 'smart-1', key: MATRIX })).error, 'only manual lists take titles');
     assert.ok(Array.isArray((await call('up_next')).data.upNext));
     assert.ok((await call('lists')).data.builtin.plan);
     assert.ok((await call('stats', { period: 'all' })).data);

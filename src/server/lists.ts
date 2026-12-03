@@ -485,7 +485,8 @@ export async function reselect(id: string) {
 // a title in or out of a manual list
 export async function setItem(uid: string, id: string, key: string, on: boolean) {
   const l = await listRow(uid, id);
-  if (!l || l.kind !== 'manual') return { error: 'no such list' };
+  if (!l) return { error: 'no such list' };
+  if (l.kind !== 'manual') return { error: 'only manual lists take titles' };
   if (!(await titlesOf([key])).has(key)) return { error: 'unknown title' };
   if (on) await q.run('insert into list_items (list_id, key, added_at) values (?, ?, ?) on conflict do nothing', id, key, Date.now());
   else await q.run('delete from list_items where list_id = ? and key = ?', id, key);
