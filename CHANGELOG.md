@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.2](https://github.com/listicktv/listick/compare/v0.22.1...v0.22.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* up_next lists only the coming week's unwatched episodes ([255b9ec](https://github.com/listicktv/listick/commit/255b9eced68aec68d5d318c4436ded1e66b9bb96))
+
 ## [0.22.1](https://github.com/listicktv/listick/compare/v0.22.0...v0.22.1) (2026-12-03)
 
 
