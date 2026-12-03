@@ -26,7 +26,7 @@ const TOOLS: Tool[] = [
   { name: 'title', description: "A title's details, the user's plays and rating; with season, that season's episodes and which the user watched.",
     inputSchema: obj({ key, season: { type: 'integer', minimum: 0 } }, ['key']), annotations: READ,
     run: (a, _, page) => page('GET', `/title/${encodeURIComponent(keyOf(a.key))}${a.season == null ? '' : `/season/${int(a.season, 0)}`}`) },
-  { name: 'up_next', description: "The next episode of each show the user is watching, and this week's airing episodes of what they follow.",
+  { name: 'up_next', description: "The next episode of each show the user is watching, and unwatched episodes of what they follow airing in the coming week.",
     inputSchema: obj(), annotations: READ, run: (_, uid) => upNextOf(uid) },
   { name: 'history', description: 'The user\'s plays, newest first (season and episode -1 for a movie; approx 1: date unknown). Pass next back as cursor for older ones.',
     inputSchema: obj({ period: { enum: ['month', 'year', 'all'] }, cursor: { type: 'string' } }), annotations: READ,
