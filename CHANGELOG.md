@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.3](https://github.com/listicktv/listick/compare/v0.22.2...v0.22.3) (2026-12-03)
+
+
+### Bug Fixes
+
+* leaner MCP answers ([832bdca](https://github.com/listicktv/listick/commit/832bdcaaf83e80d6361d84137255cdd75693af83))
+
 ## [0.22.2](https://github.com/listicktv/listick/compare/v0.22.1...v0.22.2) (2026-12-03)
 
 
