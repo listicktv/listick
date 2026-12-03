@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.1](https://github.com/listicktv/listick/compare/v0.22.0...v0.22.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* clearer error for smart lists in list_item ([ccff28b](https://github.com/listicktv/listick/commit/ccff28bb2ab52c996e9c460df3c17bf57d582ede))
+
 ## [0.22.0](https://github.com/listicktv/listick/compare/v0.21.1...v0.22.0) (2026-12-03)
 
 
