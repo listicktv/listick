@@ -37,12 +37,12 @@ const TOOLS: Tool[] = [
     } },
   { name: 'lists', description: "The user's lists, lists they follow, and the built-in ones: plan (Plan to watch), watched and rated.",
     inputSchema: obj(), annotations: READ, run: async (_, uid) => { const { genres: _g, ...l } = await listsOf(uid); return l; } },
-  { name: 'list', description: "A list's titles by its id from lists (plan, watched, rated or a list's id), 100 at a time from offset.",
+  { name: 'list', description: "A list's titles by its id from lists (plan, watched, rated or a list's id), 50 at a time from offset.",
     inputSchema: obj({ id: { type: 'string' }, offset: { type: 'integer', minimum: 0 } }, ['id']), annotations: READ,
     run: async (a, uid) => {
       const id = String(a.id ?? ''), l = isBuiltin(id) ? await builtinOf(uid, id) : await listOf(uid, id), from = Math.max(0, int(a.offset, 0));
       if (!l) throw new Fail('no such list');
-      return { ...l, total: l.items.length, offset: from, items: l.items.slice(from, from + 100) };
+      return { ...l, total: l.items.length, offset: from, items: l.items.slice(from, from + 50) };
     } },
   { name: 'stats', description: "The user's watching stats: time watched, plays, top genres.",
     inputSchema: obj({ period: { type: 'string', description: '12m (default), all, or a year such as 2026' } }), annotations: READ,
@@ -69,8 +69,9 @@ const TOOLS: Tool[] = [
     run: (a, _, page) => page('POST', `/rate/${encodeURIComponent(keyOf(a.key))}`, { rating: a.rating, season: a.season ?? -1, episode: a.episode ?? -1 }) },
 ];
 
-// answers: no images, provider links or empty fields; ms times as ISO 8601
-const DROP = new Set(['poster', 'posters', 'backdrop', 'photo', 'logo', 'still', 'watch']);
+// answers: no images, links, duplicates, guest stars, day counts or empty fields; ms times as ISO 8601
+const DROP = new Set(['poster', 'posters', 'backdrop', 'backdrops', 'photo', 'logo', 'still', 'watch', 'url', 'link', 'ratingSrc', 'similarKeys',
+  'collectionKeys', 'guests', 'days']);
 const lean = (v: unknown): unknown => Array.isArray(v) ? v.map(lean) : v && typeof v === 'object'
   ? Object.fromEntries(Object.entries(v).filter(([k, x]) => x != null && !DROP.has(k)).map(([k, x]) => [k, lean(x)]))
   : typeof v === 'number' && v > 1e12 && v < 1e13 ? new Date(v).toISOString() : v;
