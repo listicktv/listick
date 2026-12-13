@@ -258,7 +258,7 @@ function AccountPane({ section }: { section: Exclude<SectionId, 'appearance' | '
 }
 
 // setup steps, folded until opened
-type Step = { text: ReactNode; copy?: { value: string; what: string; show?: string } };
+type Step = { text: ReactNode; copy?: { value: string; what: string; show?: string }; then?: ReactNode };
 const masked = (key: string) => `••••••••${key.slice(-4)}`;
 function Steps({ name, steps }: { name: string; steps: Step[] }) {
   return (
@@ -266,6 +266,7 @@ function Steps({ name, steps }: { name: string; steps: Step[] }) {
       {steps.map((s, i) => (
         <li key={i}><div className="jf-step"><span>{s.text}</span>
           {s.copy && <div className="jf-val"><code>{s.copy.show ?? s.copy.value}</code><CopyKey name={name} value={s.copy.value} what={s.copy.what} /></div>}
+          {s.then && <div className="jf-val">{s.then}</div>}
         </div></li>
       ))}
     </ol>
@@ -341,12 +342,12 @@ function NuvioRow({ a, done }: { a: Account; done: (p: Promise<string | null>) =
   }, [n, done]);
   const make = () => { setOpen(true); return done(postJ('/api/account/apikey/nuvio', {})); };
   const account = (
-    <div className="acct-v">
-      {text(n?.expired ? 'signed out' : synced ? 'connected' : n?.url ? 'approve on nuvio.tv' : 'not connected', !synced)}
+    <>
+      <code>{n?.expired ? 'signed out' : synced ? 'connected' : n?.url ? 'approve on nuvio.tv' : 'not connected'}</code>
       {n?.url && <a className="acct-c on" href={n.url} target="_blank" rel="noopener noreferrer" aria-label="Approve Listick on nuvio.tv"><Icon d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></a>}
       {(!n || n.expired) && <ACircle d={PATHS.plus} label={n?.expired ? 'Sign in to Nuvio again' : 'Connect your Nuvio account'} cls="on" onClick={() => done(postJ('/api/account/nuvio', { start: true }))} />}
       {n?.on && <TwoTap d={PATHS.cross} label="Disconnect your Nuvio account" cls="rm" fn={() => done(postJ('/api/account/nuvio', { disconnect: true }))} />}
-    </div>
+    </>
   );
   return (
     <>
@@ -355,13 +356,13 @@ function NuvioRow({ a, done }: { a: Account; done: (p: Promise<string | null>) =
         <div className="acct-detail-t"><b>Nuvio</b>
           <span className={`acct-state${on ? ' on' : ''}`}>{!on ? 'not connected' : last ? playLine(last) : 'waiting for the first play'}</span></div>
         {on && <SetupToggle name="Nuvio" open={open} set={setOpen} />}
-        {!addon ? <ACircle d={PATHS.plus} label="Connect Nuvio" cls="on" onClick={make} />
-          : <TwoTap d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" label="Replace the Nuvio addon address" cls="rm" fn={make} />}
+        {!on ? <ACircle d={PATHS.plus} label="Connect Nuvio" cls="on" onClick={make} />
+          : addon && <TwoTap d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" label="Replace the Nuvio addon address" cls="rm" fn={make} />}
       </div>
       {open && <Steps name="Nuvio" steps={[
         addon ? { text: <>Nuvio › Settings › <b>Addons</b>: install this address</>, copy: { value: addon, what: 'address', show: `${location.origin}/api/v1/nuvio/${masked(key!)}/manifest.json` } }
-          : { text: <>The <b>Listick Tracking</b> addon for Nuvio<div className="acct-v"><ACircle d={PATHS.plus} label="Make the Nuvio addon address" cls="on" onClick={make} /></div></> },
-        { text: <>Your <b>Nuvio account</b> too, for plays on a device without the addon{account}</> },
+          : { text: <><b>Listick Tracking</b> addon</>, then: <><code>no address yet</code><ACircle d={PATHS.plus} label="Make the Nuvio addon address" cls="on" onClick={make} /></> },
+        { text: <b>Nuvio account</b>, then: account },
       ]} />}
     </>
   );
