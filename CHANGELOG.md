@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.1](https://github.com/listicktv/listick/compare/v0.23.0...v0.23.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* Nuvio setup rows match the address row ([515d293](https://github.com/listicktv/listick/commit/515d2932dae36eabc83ac292674e00a925539281))
+
 ## [0.23.0](https://github.com/listicktv/listick/compare/v0.22.3...v0.23.0) (2026-12-13)
 
 
