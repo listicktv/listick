@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/listicktv/listick/compare/v0.22.3...v0.23.0) (2026-12-13)
+
+
+### Features
+
+* Nuvio tracking ([158bc47](https://github.com/listicktv/listick/commit/158bc477fa75a381bd46ed973f3a3821b3e5ed44))
+
 ## [0.22.3](https://github.com/listicktv/listick/compare/v0.22.2...v0.22.3) (2026-12-03)
 
 
