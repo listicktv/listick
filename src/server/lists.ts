@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { cardsOf } from './cards';
 import { q } from './db';
-import { CONCERTS, KIND_GENRES, SHORTS, STANDUP, asksFacts, factsOf, fits as factsFit, type Collection } from './facts';
+import { CONCERTS, KIND_GENRES, SHORTS, SHOW_KINDS, STANDUP, asksFacts, factsOf, fits as factsFit, type Collection } from './facts';
 import { options, prefsOf } from './region';
 import { known, scored, verdict, warm, type ScoreRule } from './scores';
 import { homeReleases, showReleases, type Airing, type Home } from './athome';
@@ -76,14 +76,14 @@ type Row = { id: string; user_id: string; name: string; description: string | nu
 
 // TMDB's genre ids by the app's names, per kind (a show's Action is TMDB's Action & Adventure)
 const MOVIE_G: Record<string, number> = { Action: 28, Adventure: 12, Animation: 16, Comedy: 35, Crime: 80, Documentary: 99, Drama: 18, Family: 10751,
-  Fantasy: 14, History: 36, Horror: 27, Music: 10402, Mystery: 9648, Romance: 10749, 'Sci-Fi': 878, Thriller: 53, War: 10752, Western: 37 };
+  Fantasy: 14, History: 36, Horror: 27, Music: 10402, Mystery: 9648, Romance: 10749, 'Sci-Fi': 878, Thriller: 53, 'TV Movie': 10770, War: 10752, Western: 37 };
 const TV_G: Record<string, number> = { Action: 10759, Adventure: 10759, Animation: 16, Comedy: 35, Crime: 80, Documentary: 99, Drama: 18, Family: 10751,
-  Fantasy: 10765, Kids: 10762, Mystery: 9648, Reality: 10764, 'Sci-Fi': 10765, War: 10768, Western: 37, Romance: 10749 };
+  Fantasy: 10765, Kids: 10762, Mystery: 9648, News: 10763, Reality: 10764, 'Sci-Fi': 10765, Soap: 10766, Talk: 10767, War: 10768, Western: 37, Romance: 10749 };
 // anime's own genres that TMDB has no genre for: its keywords instead
 const ANIME_KW: Record<string, number> = { Isekai: 237451, Mecha: 10046, Psychological: 272553, School: 10873, 'Slice of Life': 9914, Sports: 6075, Supernatural: 6152,
   Shounen: 207826, Seinen: 195668, Shoujo: 206437, Josei: 229074, Iyashikei: 291483, Idol: 287664, Harem: 9194, 'Magical girl': 292887, 'Martial arts': 779 };
 const ANIME_G = ['Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy', 'Mystery', 'Romance', 'Sci-Fi', 'Family', ...Object.keys(ANIME_KW)];
-const GENRES: Record<Media, string[]> = { movie: [...Object.keys(MOVIE_G), ...KIND_GENRES], tv: Object.keys(TV_G).filter((g) => g !== 'Animation'),
+const GENRES: Record<Media, string[]> = { movie: [...Object.keys(MOVIE_G), ...KIND_GENRES], tv: [...Object.keys(TV_G).filter((g) => g !== 'Animation'), ...SHOW_KINDS],
   anime: ANIME_G, animefilm: [...ANIME_G, SHORTS], both: [...Object.keys(MOVIE_G).filter((g) => g in TV_G), ...KIND_GENRES] };
 // films' sort, shows' sort (shows have no box office: popular instead); shuffle reorders a popular pool at each refresh
 const SORT: Record<Exclude<NonNullable<Filters['sort']>, 'release' | 'releaseOld'>, [string, string]> = { popular: ['popularity.desc', 'popularity.desc'], rating: ['vote_average.desc', 'vote_average.desc'],
@@ -273,11 +273,11 @@ async function runSmart(uid: string, media: Media, asked: Filters) {
   if (library(f)) { const { keys: pool, at } = await libraryPool(uid, media, f); return { ...await pick(pool, f), total: pool.length, pool, at: f.home?.length || f.airing?.length ? at : undefined }; }
   const max = Math.min(500, Math.max(10, f.max || 60)), checked = scored(f);
   const want = checked ? Math.min(600, Math.max(max, max * 5)) : f.sort === 'shuffle' ? Math.min(600, Math.max(max, max * 3)) : max;
-  // checked per title: cast or crew left out, extra genres, countries left out
+  // checked per title: cast or crew left out, extra genres, countries left out, languages
   const kinds = { genres: f.genres, without: f.without };
   const mixedKw = f.kwMatch === 'all' && f.match !== 'all' && (media === 'anime' || media === 'animefilm') && !!f.genres?.length;
-  const allowed = await libraryRules(uid, f), each = [...f.cast || [], ...f.crew || [], ...netsOf(f.networks)].some((x) => x.out) || !!f.countriesOut?.length
-    || (media !== 'tv' && media !== 'anime' && asksFacts(kinds)) || !!f.collection || !!f.trailer || mixedKw
+  const allowed = await libraryRules(uid, f), each = [...f.cast || [], ...f.crew || [], ...netsOf(f.networks)].some((x) => x.out) || !!f.countriesOut?.length || !!f.languages?.length
+    || (media !== 'anime' && asksFacts(kinds)) || !!f.collection || !!f.trailer || mixedKw
     || (media !== 'tv' && media !== 'anime' && !!(f.collections?.length || f.budgetFrom || f.revenueFrom || f.movieStatus?.length));
   if (f.tvdbGenre && media === 'tv' && tvdbOn()) {
     const found = await tvdbCategory(f.tvdbGenre, { sort: f.sort, language: f.languages?.[0] || f.language, country: f.countries?.[0] || f.country, want: Math.min(600, want * 2) });
@@ -297,7 +297,7 @@ async function runSmart(uid: string, media: Media, asked: Filters) {
       const ts = await saveTitles(d.results.filter((r) => r.poster_path && (x.anime ? r.genre_ids?.includes(16) : !(r.original_language === 'ja' && r.genre_ids?.includes(16))))
         .map(fromTmdb(x.type)));
       const facts = each ? await factsOf(ts.map((t) => t.key)) : null;
-      for (const t of ts) if (allowed(t.key) && (!facts || factsFit({ cast: f.cast, crew: f.crew, countriesOut: f.countriesOut, collection: f.collection, trailer: f.trailer, networks: f.networks,
+      for (const t of ts) if (allowed(t.key) && (!facts || factsFit({ cast: f.cast, crew: f.crew, countriesOut: f.countriesOut, languages: f.languages, collection: f.collection, trailer: f.trailer, networks: f.networks,
         collections: f.collections, budgetFrom: f.budgetFrom, revenueFrom: f.revenueFrom, movieStatus: f.movieStatus,
         ...(mixedKw ? { keywords: f.keywords, kwMatch: f.kwMatch } : {}), ...kinds }, facts.get(t.key)))) x.keys.push(t.key);
       if (page >= Math.min(d.total_pages || 1, 500)) x.done = true;
@@ -453,8 +453,8 @@ export const deleteList = (uid: string, id: string) => q.run('delete from lists 
 // a refresh keeps what the list found: what it finds now first, then what it had, cut to its size (How many), so the oldest
 // finds leave as new ones come; changed filters start it over
 const sizeOf = (f: Filters) => Math.min(500, Math.max(10, f.max || 60));
-// moving windows: When (30 days, 6 months, this year, next 3 months) or Latest releases
-const moving = (f: Filters) => !!f.home?.length || ['30d', '6m', 'year', 'next3', 'season', 'lastSeason', 'nextSeason'].includes(f.when || '');
+// moving windows: When (30 days, 6 months, this year, next 3 months), Latest releases or Latest shows
+const moving = (f: Filters) => !!f.home?.length || !!f.airing?.length || ['30d', '6m', 'year', 'next3', 'season', 'lastSeason', 'nextSeason'].includes(f.when || '');
 const merged = (found: string[], had: string[] | null, f: Filters) => [...new Set([...found, ...(moving(f) ? [] : had || [])])].slice(0, sizeOf(f));
 export async function refreshList(uid: string, id: string, over = false) {
   const l = await listRow(uid, id);

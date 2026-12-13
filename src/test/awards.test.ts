@@ -67,7 +67,7 @@ describe('smart list checks', () => {
     assert.equal(verdict({ kitsu: 70, tmdb: 8 }, { avg: 70, avgTo: 80 }), 'pass');
   });
   test('keywords all, collections, trailers, networks, franchises, money, status', () => {
-    const f: Facts = { movie: true, lang: 'en', lands: [], genres: [], keywords: [1, 2], companies: [], networks: [], cast: [], crew: [], votes: 0, runtime: 100, self: 0,
+    const f: Facts = { movie: true, lang: 'en', spoken: [], lands: [], genres: [], keywords: [1, 2], companies: [], networks: [], cast: [], crew: [], votes: 0, runtime: 100, self: 0, cinema: false,
       trailer: true, collection: 9, part: 2, budget: 50e6, revenue: 0, status: 'Released' };
     const kw = [{ id: 1 }, { id: 3 }];
     assert.ok(fits({ keywords: kw }, f) && !fits({ keywords: kw, kwMatch: 'all' }, f));

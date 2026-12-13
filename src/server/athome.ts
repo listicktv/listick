@@ -1,7 +1,8 @@
 // Latest releases: films out at home lately, each with its first day at home
 // - 4K disc, Blu-ray: blu-ray.com's feed (bluray.ts)
-// - digital: TMDB's digital release date in the list's country, else anywhere
-// - streaming: on a subscription there now, dated by the day its search first found it (meta 'home-arrive'), else its digital day
+// - digital: TMDB's digital release date in the list's country, else anywhere; else to rent or buy there now
+// - streaming: on a subscription there now
+// - found by where to watch: dated by the day its search first found it (meta 'home-arrive'), else its digital day, else its cinema day there
 // - films first out in the year and a half before; cinema: a theatrical release anywhere
 // Kept: meta 'home-digital', 'home-first', 'home-cinema'
 import { discs } from './bluray';
@@ -36,14 +37,15 @@ export async function homeReleases(region: string, kinds: Home[], withinDays: nu
   // the list's filters, each way's window and order
   const search = (set: Record<string, string>) => { const p = new URLSearchParams(filter); for (const [k, v] of Object.entries(set)) p.set(k, v); return `/discover/movie?${p}`; };
   const made = { 'primary_release_date.gte': iso(since - 548 * DAY), sort_by: 'popularity.desc', include_adult: 'false' };
+  // where to watch: a subscription for streaming, rent or buy for digital
+  const watch = filter.get('with_watch_monetization_types') || [kinds.includes('streaming') ? 'flatrate' : '', kinds.includes('digital') ? 'rent|buy' : ''].filter(Boolean).join('|');
   const paths = [kinds.includes('digital') ? search({ ...made, region, with_release_type: '4', 'release_date.gte': iso(since), 'release_date.lte': iso(now) }) : null,
-    kinds.includes('streaming') ? search({ ...made, watch_region: region, with_watch_monetization_types: filter.get('with_watch_monetization_types') || 'flatrate',
-      'primary_release_date.lte': iso(now) }) : null].filter((p) => p !== null);
+    watch ? search({ ...made, watch_region: region, with_watch_monetization_types: watch, 'primary_release_date.lte': iso(now) }) : null].filter((p) => p !== null);
   if (paths.length) {
-    const got = await Promise.all(paths.map((p) => discover(p, 25))), digital = new Map(got.flatMap((m) => [...m]));
+    const got = await Promise.all(paths.map((p) => discover(p, 40))), digital = new Map(got.flatMap((m) => [...m]));
     // first day each search found each film (0: there at its first run); searches unused for 30 days dropped
     const arrived = new Map<number, number>();
-    if (kinds.includes('streaming')) {
+    if (watch) {
       const u = new URL(paths.at(-1)!, 'https://x');
       u.searchParams.delete('primary_release_date.gte'); u.searchParams.delete('primary_release_date.lte'); u.searchParams.sort();
       const all = (await metaGet<Record<string, { at: number; used?: number; seen: Record<string, number> }>>('home-arrive')) || {};
@@ -69,13 +71,16 @@ export async function homeReleases(region: string, kinds: Home[], withinDays: nu
           .filter((g) => !c || g.iso_3166_1 === c).flatMap((g) => g.release_dates).filter((d) => !type || d.type === type).map((d) => Date.parse(d.release_date)).filter((t) => t <= now);
         const at = Math.min(...(days(region, 4).length ? days(region, 4) : days(undefined, 4)));
         if (Number.isFinite(at)) { known[k] = at; added = true; delete first[k]; }
-        else if (r) { const any = Math.min(...days()); if (Number.isFinite(any)) { first[k] = { at: any, checked: now }; addedFirst = true; } }
+        else if (r) {
+          const cinema = [...days(region, 2), ...days(region, 3)], any = Math.min(...(cinema.length ? cinema : days()));
+          if (Number.isFinite(any)) { first[k] = { at: any, checked: now }; addedFirst = true; }
+        }
       }
       // arrival day (with rent or buy asked too: the earliest)
       if (arrived.has(id)) found.push([key, arrived.get(id)!]);
       if (arrived.has(id) && !kinds.includes('digital')) return;
       if (known[k]) found.push([key, known[k]]);
-      else if (first[k] && kinds.includes('streaming') && !discOnly.has(id)) found.push([key, first[k].at]);
+      else if (first[k] && watch && !discOnly.has(id)) found.push([key, first[k].at]);
     });
     if (added) await metaSet('home-digital', known);
     if (addedFirst || added) await metaSet('home-first', first);
