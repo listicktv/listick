@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.0](https://github.com/listicktv/listick/compare/v0.23.1...v0.24.0) (2026-12-13)
+
+
+### Features
+
+* tighter smart list filters ([fc722b4](https://github.com/listicktv/listick/commit/fc722b493e156625bf4f65838c290be091c1cbeb))
+
 ## [0.23.1](https://github.com/listicktv/listick/compare/v0.23.0...v0.23.1) (2026-12-13)
 
 
