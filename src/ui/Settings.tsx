@@ -1,7 +1,7 @@
 'use client';
 // The Settings page (/settings): your name and the list of sections, the picked one in a glass panel beside it. Account: username (signs you in), name (the greeting), email and password, each
 // changed in place from its pencil circle, and signing out. Appearance: this device's look. Region & services: your country
-// and the services you pay for there (smart lists start with them). Connections: Stremio tracks what you
+// and the services you pay for there (smart lists start with them). Connections: Stremio and Nuvio track what you
 // watch, and so do Jellyfin, Plex, Emby and Seanime (Kodi to come); AniList and MyAnimeList get your anime progress on
 // Sync. Import: bring your history from another service's export (Kitsu: by username). Your data: all of it as a file, or
 // the account deleted.
@@ -19,6 +19,7 @@ import { Icon, PATHS } from './lib/icons';
 
 type Account = { name: string; firstName: string | null; email: string | null; stremio: string | null; apiKeys?: { id: string; name: string; key: string | null }[];
   jellyfin?: { template: string; last: { at: number; name: string } | null } | null; plex?: { last: { at: number; name: string } | null } | null; emby?: { last: { at: number; name: string } | null } | null; seanime?: { last: { at: number; name: string } | null } | null;
+  nuvio?: { on: boolean; expired?: boolean; url?: string; last?: { at: number; name: string } | null } | null;
   lists?: Partial<Record<ListId, ListState>> };
 type ListId = 'anilist' | 'mal';
 type ListState = { user: string | null; expired: boolean; running: boolean; last: { at: number; wrote: number; error?: string } | null };
@@ -182,6 +183,7 @@ function AccountPane({ section }: { section: Exclude<SectionId, 'appearance' | '
           {on && <TwoTap d={PATHS.cross} label="Disconnect Stremio" cls="rm" fn={() => done(postJ('/api/account/stremio', { disconnect: true }))} />}
         </div>
         {!on && <StremioForm done={refresh} />}
+        <NuvioRow a={a} done={done} />
         <JellyfinRow a={a} done={done} />
         <HookRow id="plex" a={a} done={done} />
         <HookRow id="emby" a={a} done={done} />
@@ -323,6 +325,44 @@ function HookRow({ id, a, done }: { id: keyof typeof HOOK_STEPS; a: Account; don
       </div>
       {hook && open && <Steps name={name} steps={[{ text: before },
         { text: paste, copy: { value: hook, what: 'address', show: `${location.origin}/api/v1/${id}/${masked(key!)}` } }, ...after.map((text) => ({ text }))]} />}
+    </>
+  );
+}
+
+// Nuvio: the addon address; in its setup, the account sign-in (approval checked every 3 s)
+function NuvioRow({ a, done }: { a: Account; done: (p: Promise<string | null>) => Promise<void> }) {
+  const n = a.nuvio, key = a.apiKeys?.find((k) => k.id === 'nuvio')?.key, addon = key ? `${location.origin}/api/v1/nuvio/${key}/manifest.json` : null;
+  const synced = !!n?.on && !n.expired, on = !!addon || synced, last = n?.last;
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!n?.url) return;
+    const t = setTimeout(() => void done(postJ('/api/account/nuvio', { poll: true }).then(() => null)), 3000);
+    return () => clearTimeout(t);
+  }, [n, done]);
+  const make = () => { setOpen(true); return done(postJ('/api/account/apikey/nuvio', {})); };
+  const account = (
+    <div className="acct-v">
+      {text(n?.expired ? 'signed out' : synced ? 'connected' : n?.url ? 'approve on nuvio.tv' : 'not connected', !synced)}
+      {n?.url && <a className="acct-c on" href={n.url} target="_blank" rel="noopener noreferrer" aria-label="Approve Listick on nuvio.tv"><Icon d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></a>}
+      {(!n || n.expired) && <ACircle d={PATHS.plus} label={n?.expired ? 'Sign in to Nuvio again' : 'Connect your Nuvio account'} cls="on" onClick={() => done(postJ('/api/account/nuvio', { start: true }))} />}
+      {n?.on && <TwoTap d={PATHS.cross} label="Disconnect your Nuvio account" cls="rm" fn={() => done(postJ('/api/account/nuvio', { disconnect: true }))} />}
+    </div>
+  );
+  return (
+    <>
+      <div className="acct-detail">
+        <span className={`acct-c logo${on ? ' on' : ''}`} aria-hidden="true"><img src="/icons/nuvio.svg" alt="" /></span>
+        <div className="acct-detail-t"><b>Nuvio</b>
+          <span className={`acct-state${on ? ' on' : ''}`}>{!on ? 'not connected' : last ? playLine(last) : 'waiting for the first play'}</span></div>
+        {on && <SetupToggle name="Nuvio" open={open} set={setOpen} />}
+        {!addon ? <ACircle d={PATHS.plus} label="Connect Nuvio" cls="on" onClick={make} />
+          : <TwoTap d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" label="Replace the Nuvio addon address" cls="rm" fn={make} />}
+      </div>
+      {open && <Steps name="Nuvio" steps={[
+        addon ? { text: <>Nuvio › Settings › <b>Addons</b>: install this address</>, copy: { value: addon, what: 'address', show: `${location.origin}/api/v1/nuvio/${masked(key!)}/manifest.json` } }
+          : { text: <>The <b>Listick Tracking</b> addon for Nuvio<div className="acct-v"><ACircle d={PATHS.plus} label="Make the Nuvio addon address" cls="on" onClick={make} /></div></> },
+        { text: <>Your <b>Nuvio account</b> too, for plays on a device without the addon{account}</> },
+      ]} />}
     </>
   );
 }

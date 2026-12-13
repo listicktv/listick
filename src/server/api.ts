@@ -5,6 +5,7 @@ import { auth } from '@/lib/auth';
 import { q, tx } from './db';
 import { hookOf, JELLYFIN_TEMPLATE, jellyfinEvent } from './jellyfin';
 import { embyHook } from './emby';
+import { nuvioDisconnect, nuvioEvent, nuvioManifest, nuvioPoll, nuvioStart, nuvioStatus } from './nuvio';
 import { plexHook } from './plex';
 import { mailOn, ORIGINS, LINK_ORIGIN } from './mail';
 import { mcp } from './mcp';
@@ -125,6 +126,7 @@ const forgetSource = (uid: string, sources: string[]) => q.run('delete from sync
 // (your lists and their titles), calendar (the feed), plays (what was played), mcp (the MCP server: reads and changes everything)
 const APPS = [{ id: 'catalogs', name: 'Stremio addon', scopes: ['lists'] }, { id: 'calendar', name: 'Calendar feed', scopes: ['calendar'] },
   { id: 'jellyfin', name: 'Jellyfin', scopes: ['plays'] }, { id: 'plex', name: 'Plex', scopes: ['plays'] }, { id: 'emby', name: 'Emby', scopes: ['plays'] }, { id: 'seanime', name: 'Seanime', scopes: ['lists', 'plays'] },
+  { id: 'nuvio', name: 'Nuvio addon', scopes: ['plays'] },
   { id: 'mcp', name: 'AI assistant (MCP)', scopes: ['mcp'] }];
 // a key's user and app, if the key is real
 const keyOf = (token: string) => (/^[\w-]{10,128}$/.test(token) ? q.one<{ id: string; app: string }>('select user_id id, addon app from api_keys where token = ?', token) : null);
@@ -138,6 +140,7 @@ async function account(uid: string) {
     plex: keys.plex ? { last: await getState<{ at: number; name: string }>(uid, 'plex', 'last') } : null,
     emby: keys.emby ? { last: await getState<{ at: number; name: string }>(uid, 'emby', 'last') } : null,
     seanime: keys.seanime ? { last: await getState<{ at: number; name: string }>(uid, 'seanime', 'last') } : null,
+    nuvio: await nuvioStatus(uid),
     lists: Object.fromEntries(await Promise.all(PROVIDERS.filter(configured).map(async (x) => [x, await listStatus(uid, x)]))) };
 }
 // Stremio's own sign-in (the request its apps send, stremio-core's AuthRequest::Login): only the session key it returns is kept
@@ -303,6 +306,17 @@ async function route(req: Request, url: URL, p: string): Promise<Response | null
     const body = /^multipart\/form-data/i.test(req.headers.get('content-type') || '')
       ? [...((await req.formData().catch(() => null))?.values() || [])].find((v) => typeof v === 'string') ?? null : await req.text();
     return json(req, 200, await jellyfinEvent(who.id, (m[1] === 'plex' ? plexHook : embyHook)(body), m[1]));
+  }
+  // the Nuvio addon: manifest, player and library events; a Nuvio key in the address
+  m = p.match(/^\/api\/v1\/nuvio\/([\w-]{10,128})\/(?:manifest\.json|(player|library)\/([^/]+)\/([^/]+)\/([^/]*)\.json)$/);
+  if (m && req.method === 'GET') {
+    const who = await keyOf(m[1]);
+    if (!who || !mayUse(who.app, 'plays')) return json(req, await tooMany(req) ? 429 : 404, { error: 'no such key' });
+    const cors = { 'access-control-allow-origin': '*' };
+    if (!m[2]) return json(req, 200, nuvioManifest(process.env.BETTER_AUTH_URL || LINK_ORIGIN() || url.origin), cors);
+    let type = '', id = '';
+    try { type = decodeURIComponent(m[3]); id = decodeURIComponent(m[4]); } catch { return json(req, 400, { error: 'bad address' }, cors); }
+    return json(req, 200, await nuvioEvent(who.id, m[2], type, id, new URLSearchParams(m[5])), cors);
   }
   // an app's plays by AniList id (Seanime)
   if (p === '/api/v1/anime/play' && req.method === 'POST') {
@@ -530,6 +544,17 @@ async function route(req: Request, url: URL, p: string): Promise<Response | null
     await setProfile(g.user.id, { stremio_key: key, stremio_user: who });
     await forgetSource(g.user.id, ['stremio', 'cw-hide']);
     await forgetLive(g.user.id);
+    return json(req, 200, await account(g.user.id));
+  }
+  // Nuvio account: { start: true } sign-in, { poll: true } its approval, { disconnect: true }
+  if (p === '/api/account/nuvio') {
+    const g = await guard(req); if (g.error) return g.error;
+    const b = await body(req);
+    try {
+      if (b.disconnect === true) await nuvioDisconnect(g.user.id);
+      else if (b.start === true) await nuvioStart(g.user.id);
+      else await nuvioPoll(g.user.id);
+    } catch (e) { return json(req, 502, { error: `Nuvio: ${msg(e)}` }); }
     return json(req, 200, await account(g.user.id));
   }
   // everything Listick keeps about you, as a file

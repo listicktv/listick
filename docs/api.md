@@ -1,12 +1,12 @@
 # Listick API (v1)
 
-An API for addons and other apps: a user's lists and their titles, the calendar feed, plays sent by Jellyfin, Plex, Emby and Seanime, and an MCP server for AI assistants. Every route is under `/api/v1/` on a Listick instance (for example `https://listick.example.com/api/v1/me`, or `http://localhost:3000/api/v1/me`).
+An API for addons and other apps: a user's lists and their titles, the calendar feed, plays sent by Jellyfin, Plex, Emby, Seanime and Nuvio, and an MCP server for AI assistants. Every route is under `/api/v1/` on a Listick instance (for example `https://listick.example.com/api/v1/me`, or `http://localhost:3000/api/v1/me`).
 
 ## Keys and scopes
 
 Users create keys in **Settings › API access**, one per app. Creating a new key replaces the old one, which stops working.
 Each key can use only the scopes its app needs: `lists` (the user's lists and their titles), `calendar` (the calendar
-feed), `plays` (plays sent by Jellyfin, Plex, Emby or Seanime) or `mcp` (the MCP server). To add an app, add an entry to `APPS` in `src/server/api.ts`. Send the key as a header:
+feed), `plays` (plays sent by Jellyfin, Plex, Emby, Seanime or Nuvio) or `mcp` (the MCP server). To add an app, add an entry to `APPS` in `src/server/api.ts`. Send the key as a header:
 
 ```
 Authorization: Bearer <key>
@@ -89,6 +89,20 @@ read as the Jellyfin events above: `playback.start` and `playback.unpause` are w
 the place for Continue watching, `playback.stop` with `PlaybackInfo.PlayedToCompletion`, `playback.scrobble` and
 `item.markplayed` are a play. The movie or episode is found by `Item.ProviderIds` (`Tmdb`, `Imdb`, `Tvdb`), else by
 `SeriesName`, `ParentIndexNumber` and `IndexNumber` (`IndexNumberEnd` for a double episode). The reply is the same as Jellyfin's.
+
+### `GET /api/v1/nuvio/<key>/manifest.json` (`plays`)
+
+An addon for Nuvio, installed from **Settings › Connections › Nuvio**. The key is in the address; a wrong key gets `404`.
+The manifest asks for no catalogs, only the `player` and `library` events Nuvio's apps send an addon, for `movie` and
+`series` with `tt`, `tmdb:`, `kitsu:`, `mal:` and `anilist:` ids:
+
+- `GET /api/v1/nuvio/<key>/player/<type>/<video id>/action=<start|pause|stop>&currentTime=<ms>&duration=<ms>.json`: `start`
+  is what's playing now (for what's left of it, 10 minutes at least); `pause` and `stop` end it, and are a play from 90 %
+  in, else keep the place for Continue watching from 2 minutes in.
+- `GET /api/v1/nuvio/<key>/library/<type>/<id>/action=watched[&videoId=<video ids, comma-separated>].json`: a play for each
+  episode (or the movie). `unwatched`, `libraryAdd` and `libraryRemove` are left alone.
+
+The reply is the same as Jellyfin's.
 
 ### `GET /api/v1/anime` (`lists`)
 

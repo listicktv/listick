@@ -14,6 +14,7 @@ import { flushCalls } from "@/server/sources";
 import { activeUsers, allUsers } from "@/server/store";
 import { pollRound } from "@/server/poller";
 import { moveAnimeToTmdb, refreshLive, trackingSince } from "@/server/tracking";
+import { refreshNuvio } from "@/server/nuvio";
 import { alert } from "@/server/alert";
 import { requeueStuck, runNextImport } from "@/server/import/run";
 import { safe } from "@/server/util";
@@ -38,8 +39,8 @@ const last18 = () => {
 const disabled = new Set((process.env.LISTICK_DISABLE_JOBS || "").split(",").map((x) => x.trim()).filter(Boolean));
 const allJobs: Job[] = [
   { name: "heartbeat", everyMs: 60_000, run: async () => {} },
-  // Stremio: tracking, Up next, For you
-  { name: "live", everyMs: 15_000, run: async () => { await pollRound(await allUsers(), await activeUsers(), refreshLive); } },
+  // Stremio and Nuvio: tracking, Up next, For you
+  { name: "live", everyMs: 15_000, run: async () => { await pollRound(await allUsers(), await activeUsers(), async (u) => { await safe(() => refreshNuvio(u.id)); await refreshLive(u); }); } },
   // blu-ray.com's new disc releases (its RSS feed, which updates every 30 min), for the smart lists that take them
   { name: "bluray", everyMs: 3 * 3600_000, run: async () => { const n = await refreshDiscs(); if (n) console.log(`bluray: ${n} new disc(s)`); } },
   { name: "rows", everyMs: 5 * 60_000, run: async () => {

@@ -292,6 +292,22 @@ async function places(cards: { id: string; type: string; video: string }[], addo
   }));
   return { out, retry };
 }
+// a Stremio-style id (Nuvio) and episode on its TMDB / Kitsu place; se/ep null for a film
+export async function placeStremio(id: string, movie: boolean, se: number | null, ep: number | null): Promise<Place | null> {
+  if (movie) {
+    const m = (await knownVideo(id, true)) || id;
+    const key = /^tmdb:\d+$/.test(m) ? await keyOfMovie(`tmdb:movie:${m.slice(5)}`) : /^tt\d+$/.test(m) ? await keyOfSeries(m, true) : null;
+    return key?.startsWith('tmdb:movie:') ? { key, se: -1, ep: -1 } : null;
+  }
+  if (ep == null) return null;
+  const video = /^(kitsu|mal|anilist):/.test(id) ? `${id}:${ep}` : `${id}:${se ?? 1}:${ep}`;
+  const series = await knownVideo(seriesOf(video) || null, false), known = await knownVideo(video, false);
+  if (!series || !known) return null;
+  const p = await placeAny(known, await seriesVideos(series).catch((): Vid[] => []), await keyOfSeries(series), series);
+  return p && canonEp(p.key, p.se, p.ep);
+}
+export const addStremioPlay = (uid: string, p: Place, at: number, source: string) =>
+  p.se < 0 ? addPlay(uid, p.key, -1, -1, at, source) : addWatch(uid, p.key, p.se, p.ep, at, source);
 // where a Stremio episode goes: its TMDB/Kitsu place, or for an IMDb-id anime episode its Kitsu entry
 async function placeAny(video: string, vids: Vid[], key: string | null, series: string) {
   return (await placeOf(video, vids, key)) || (series.startsWith('tt') ? await animePlace(series, video, vids).catch(() => null) : null);
