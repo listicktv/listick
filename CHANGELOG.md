@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.1](https://github.com/listicktv/listick/compare/v0.24.0...v0.24.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** update better-auth to 1.7.31 ([d266aea](https://github.com/listicktv/listick/commit/d266aea5fade4852fe6438ec73cc65c08b2e340c))
+
 ## [0.24.0](https://github.com/listicktv/listick/compare/v0.23.1...v0.24.0) (2026-12-13)
 
 
